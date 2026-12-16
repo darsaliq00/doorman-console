@@ -6,16 +6,17 @@ import { join, extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const OUT = new URL('../www/', import.meta.url);
+// png: the app icons, for installing the web app as an app.
 // js: every script, fetched page by page as they're opened. first: what the
 // first page needs (the entry script and what index.html preloads).
-const BUDGET = { first: 60, js: 160, css: 15, woff2: 55, other: 10 }; // KB, gzipped
+const BUDGET = { first: 60, js: 160, css: 15, woff2: 55, png: 15, other: 10 }; // KB, gzipped
 
-const total = { first: 0, js: 0, css: 0, woff2: 0, other: 0 };
+const total = { first: 0, js: 0, css: 0, woff2: 0, png: 0, other: 0 };
 function walk(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) { walk(p); continue; }
-    const kind = { '.js': 'js', '.css': 'css', '.woff2': 'woff2' }[extname(p)] ?? 'other';
+    const kind = { '.js': 'js', '.css': 'css', '.woff2': 'woff2', '.png': 'png' }[extname(p)] ?? 'other';
     total[kind] += gzipSync(readFileSync(p)).length;
   }
 }
@@ -32,6 +33,6 @@ for (const [k, v] of Object.entries(total)) {
   over ||= bad;
   console.log(`${k.padEnd(6)} ${kb.toFixed(1).padStart(6)} KB  (budget ${BUDGET[k]} KB)${bad ? '  OVER' : ''}`);
 }
-const sum = (total.js + total.css + total.woff2 + total.other) / 1024;
+const sum = (total.js + total.css + total.woff2 + total.png + total.other) / 1024;
 console.log(`total  ${sum.toFixed(1).padStart(6)} KB`);
 if (over) process.exit(1);

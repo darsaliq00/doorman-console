@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Cpu, Power, Lightbulb, ArrowSquareOut, DownloadSimple, UploadSimple, ArrowCircleUp, CalendarBlank, Trash, Plus, WarningCircle } from '@phosphor-icons/react';
+import { Cpu, Globe, Copy, Power, Lightbulb, ArrowSquareOut, DownloadSimple, UploadSimple, ArrowCircleUp, CalendarBlank, Trash, Plus, WarningCircle } from '@phosphor-icons/react';
 import { get, post, ApiError } from '../api';
 import { Shell } from '../Shell';
 import { useShared, refreshShared } from '../live';
 import { useInfo } from '../devices';
-import { canChange } from '../state';
+import { canChange, me } from '../state';
+import { Qr } from '../ui/Qr';
 import { showToast } from '../ui/toast';
 import { Switch } from '../ui/Switch';
 import { ask } from '../ui/ask';
@@ -101,6 +102,8 @@ export function RouterPage() {
               </div>
             </div>
           </section>
+
+          <Remote />
           <Backup />
         </div>
       </div>
@@ -140,6 +143,62 @@ function Programs() {
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+type RemoteState = { installed: boolean; running?: boolean; state?: string; name?: string | null; magic_dns?: boolean; https?: boolean; on?: boolean; url?: string | null };
+
+// The web app at an HTTPS address on the tailnet (tailscale serve), the only
+// address where browsers allow installing it as an app.
+function Remote() {
+  const r = useShared<RemoteState>('remote', () => get<RemoteState>('remote'), 30000);
+  const owner = me.value?.role === 'owner';
+  const [busy, setBusy] = useState(false);
+  const [enable, setEnable] = useState<string | null>(null);
+  const s = r.data;
+
+  async function turn(on: boolean) {
+    setBusy(true); setEnable(null);
+    try {
+      await post('remote_set', { on });
+      refreshShared('remote');
+      showToast(on ? 'The tailnet address is on' : 'The tailnet address is off');
+    } catch (e) {
+      const link = e instanceof ApiError ? e.data?.enable_url as string | undefined : undefined;
+      if (link) setEnable(link);
+      showToast(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  let body;
+  if (!s) body = r.error ? <p class="error-text">{r.error}</p> : <span class="skel" style={{ width: '100%', height: '60px' }} />;
+  else if (!s.installed) body = <p class="muted">Needs Tailscale on the router. Install it from the Store, then sign the router in from the phone app.</p>;
+  else if (!s.running) body = <p class="muted">Tailscale is installed but the router isn’t signed in ({s.state}). Sign it in from the phone app.</p>;
+  else if (s.on && s.url) body = (
+    <>
+      <p>Open Doorman from any of your devices on the tailnet, with a real certificate:</p>
+      <div class="remote-url">
+        <a class="mono" href={s.url} target="_blank" rel="noreferrer">{s.url}</a>
+        <button class="icon-btn" title="Copy" aria-label="Copy the address" onClick={() => void navigator.clipboard?.writeText(s.url!).then(() => showToast('Copied'))}><Copy size={16} /></button>
+      </div>
+      <div class="remote-qr"><Qr text={s.url} size={132} label={`QR code for ${s.url}`} /><p class="help">Scan with a phone on the tailnet. In the browser, add it to the home screen or choose Install to use it as an app.</p></div>
+      {owner && <div class="actions-row"><button class="btn quiet small" disabled={busy} onClick={() => void turn(false)}>Turn off</button></div>}
+    </>
+  );
+  else body = (
+    <>
+      <p>Give the web app an HTTPS address on your tailnet{s.name ? <>: <span class="mono">https://{s.name}/</span></> : null}. Only your tailnet’s devices can open it, and they still sign in. LuCI is not on it.</p>
+      {!s.https && <p class="help">HTTPS addresses are off for your tailnet. In the Tailscale admin console, open DNS and turn on HTTPS certificates{s.magic_dns ? '' : ' (MagicDNS too)'}. Doorman can also give you the link when you turn this on.</p>}
+      {enable && <p><a href={enable} target="_blank" rel="noreferrer">Allow HTTPS on your tailnet</a>, then turn this on again.</p>}
+      {owner ? <div class="actions-row"><button class="btn small" disabled={busy} onClick={() => void turn(true)}>{busy ? 'Setting up…' : 'Turn on'}</button></div>
+        : <p class="faint">Only the owner can turn this on.</p>}
+    </>
+  );
+  return (
+    <section class="panel" aria-labelledby="rm-h">
+      <div class="panel-head"><h2 id="rm-h"><Globe size={17} class="h-icon" />Tailnet address</h2>{s?.on && <span class="right faint">On</span>}</div>
+      <div class="panel-body form">{body}</div>
     </section>
   );
 }

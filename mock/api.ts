@@ -60,6 +60,9 @@ function speeds() {
 }
 
 // Hours and days of made-up use, heavier in the evening.
+// The tailnet address (Doorman's remote.uc).
+const remote = { installed: true, running: true, state: 'running', name: 'home-router.tail4a2b.ts.net', magic_dns: true, https: true, on: false, url: null as string | null };
+
 function history(mac: string | null, ndays = 30) {
   ndays = Math.min(Math.max(ndays || 30, 1), 60);
   const scale = mac ? (devices.find((d) => d.mac === mac)?._down ?? 0) / 4e6 + 0.05 : 6;
@@ -163,6 +166,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       nodes: [meshNode],
     });
     case 'history': return send(res, 200, history(url.searchParams.get('mac'), +(url.searchParams.get('days') ?? 30)));
+    case 'remote': return send(res, 200, remote);
+    case 'remote_set': {
+      if (!post) return send(res, 405, { error: 'use POST' });
+      if (who.role !== 'owner') return send(res, 403, { error: 'only the owner can do this' });
+      const b = await readBody(req);
+      remote.on = !!b?.on;
+      remote.url = remote.on ? `https://${remote.name}/` : null;
+      return send(res, 200, remote);
+    }
     case 'conns': case 'apps': case 'procs': return send(res, ...trafficAction(a, who as any, url.searchParams, devices));
     case 'approve':
     case 'block': {

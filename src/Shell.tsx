@@ -1,12 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import {
   House, Devices, ChartBar, WifiHigh, Globe, Network, ShieldCheck, LockKey, Storefront, HardDrives, UsersThree,
-  SignOut, Sun, Moon, Monitor, DotsThreeOutline, type Icon,
+  SignOut, Sun, Moon, Monitor, DotsThreeOutline, AppWindow, type Icon,
 } from '@phosphor-icons/react';
 import { Logo } from './ui/Logo';
 import { ChangeBar } from './ui/ChangeBar';
 import { me, routerName, signOut, theme, setTheme, type Theme } from './state';
 import { route, type Page } from './route';
+import { installable, install } from './pwa';
 
 type Item = { page: Page; label: string; icon: Icon; owner?: boolean };
 
@@ -68,6 +69,11 @@ export function Shell({ title, waiting, right, children }: {
             <button class="icon-btn" title={THEME_LABEL[theme.value]} aria-label={THEME_LABEL[theme.value]} onClick={() => setTheme(NEXT_THEME[theme.value])}>
               <ThemeIcon size={18} />
             </button>
+            {installable.value && (
+              <button class="icon-btn" title="Install as an app" aria-label="Install as an app" onClick={() => void install()}>
+                <AppWindow size={18} />
+              </button>
+            )}
             <button class="icon-btn" title="Sign out" aria-label="Sign out" onClick={() => void signOut()}>
               <SignOut size={18} />
             </button>

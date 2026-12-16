@@ -18,6 +18,7 @@ src/        the app: Preact + TypeScript, plain CSS
 mock/       a pretend router for development (same API shapes as the real one)
 public/     copied as is into the build
 scripts/    size check run after each build
+sw/         the service worker; the build fills in its file list
 www/        the built app, committed: the router package takes it from here
 ```
 
@@ -36,7 +37,8 @@ The pretend router signs you in with the password `doorman` (owner) or the
 keys `demo-admin` and `demo-viewer`.
 
 The build fails when the app grows past its budget (gzipped): 60 KB of
-JavaScript for the first page, 160 KB in all, 15 KB of CSS, 55 KB of fonts.
+JavaScript for the first page, 160 KB in all, 15 KB of CSS, 55 KB of fonts,
+15 KB of app icons.
 It lives on the router's flash. Pages other than Home are loaded the first
 time they are opened.
 
@@ -49,6 +51,19 @@ that already has Doorman by hand:
 ```sh
 scp -O -r www/* root@192.168.1.1:/www/doorman/
 ```
+
+## From anywhere, and as an app
+
+On the Router page the owner can turn on a tailnet address,
+`https://<router>.<tailnet>.ts.net/`, made with `tailscale serve` (Doorman's
+`router/doorman/remote.uc`). It needs the router signed in to Tailscale and
+HTTPS certificates turned on for the tailnet (Tailscale admin console, DNS).
+It serves the web app and its API, not LuCI.
+
+Over that address browsers offer to install the web app (Install in Chrome and
+Edge, Add to Home Screen on iPhone). The service worker keeps the app's own
+files so it opens at once; the router's API is never cached. On
+`http://doorman.lan` browsers allow neither, so there it stays a web page.
 
 ## Licence
 
