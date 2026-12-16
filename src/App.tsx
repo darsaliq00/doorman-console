@@ -16,6 +16,7 @@ import { Logo } from './ui/Logo';
 const LAZY: Partial<Record<Page, () => Promise<ComponentType>>> = {
   devices: () => import('./pages/Devices').then((m) => m.Devices),
   map: () => import('./pages/MapPage').then((m) => m.MapPage),
+  traffic: () => import('./pages/Traffic').then((m) => m.Traffic),
   wifi: () => import('./pages/Wifi').then((m) => m.Wifi),
   internet: () => import('./pages/Internet').then((m) => m.InternetPage),
   router: () => import('./pages/RouterPage').then((m) => m.RouterPage),

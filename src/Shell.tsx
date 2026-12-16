@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import {
-  House, Devices, WifiHigh, Globe, Network, ShieldCheck, LockKey, Storefront, HardDrives, UsersThree,
+  House, Devices, ChartBar, WifiHigh, Globe, Network, ShieldCheck, LockKey, Storefront, HardDrives, UsersThree,
   SignOut, Sun, Moon, Monitor, DotsThreeOutline, type Icon,
 } from '@phosphor-icons/react';
 import { Logo } from './ui/Logo';
@@ -13,6 +13,7 @@ type Item = { page: Page; label: string; icon: Icon; owner?: boolean };
 export const NAV: Item[] = [
   { page: 'home', label: 'Home', icon: House },
   { page: 'devices', label: 'Devices', icon: Devices },
+  { page: 'traffic', label: 'Traffic', icon: ChartBar },
   { page: 'wifi', label: 'WiFi', icon: WifiHigh },
   { page: 'internet', label: 'Internet', icon: Globe },
   { page: 'network', label: 'Network', icon: Network },

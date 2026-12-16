@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { netAction, pendingUntil } from './net.ts';
 import { systemAction, lights } from './system.ts';
 import { appsAction, vpnName } from './apps.ts';
+import { trafficAction } from './traffic.ts';
 
 type Who = { id: string; name: string; role: 'owner' | 'admin' | 'viewer' };
 
@@ -59,7 +60,8 @@ function speeds() {
 }
 
 // Hours and days of made-up use, heavier in the evening.
-function history(mac: string | null) {
+function history(mac: string | null, ndays = 30) {
+  ndays = Math.min(Math.max(ndays || 30, 1), 60);
   const scale = mac ? (devices.find((d) => d.mac === mac)?._down ?? 0) / 4e6 + 0.05 : 6;
   const h0 = Math.floor(now() / 3600);
   const hours = Array.from({ length: 24 }, (_, i) => {
@@ -67,13 +69,17 @@ function history(mac: string | null) {
     const busy = hod >= 19 && hod <= 23 ? 3 : hod >= 1 && hod <= 6 ? 0.15 : 1;
     return { t: k * 3600, down: Math.round(scale * busy * (0.6 + Math.random()) * 180e6), up: Math.round(scale * busy * (0.6 + Math.random()) * 14e6) };
   });
-  const days = Array.from({ length: 30 }, (_, i) => ({
-    t: now() - (29 - i) * 86400,
+  const days = Array.from({ length: ndays }, (_, i) => ({
+    t: now() - (ndays - 1 - i) * 86400,
     down: Math.round(scale * (0.5 + Math.random()) * 2.6e9), up: Math.round(scale * (0.5 + Math.random()) * 0.2e9),
   }));
   const sites = [['youtube.com', 2.1e9], ['netflix.com', 1.4e9], ['googlevideo.com', 0.6e9], ['instagram.com', 0.31e9], ['whatsapp.net', 0.09e9]]
     .map(([name, b]) => ({ name, down: Math.round((b as number) * scale / 3), up: Math.round((b as number) * scale / 60) }));
-  return { available: true, hours, days, since: '2026-10-02', sites: { allowed: true, on: true, today: sites.slice(0, 3), week: sites } };
+  const top = (k: number) => devices.filter((d) => d.state === 'approved').slice(0, 8)
+    .map((d) => ({ mac: d.mac, down: Math.round((d._down ?? 1e6) * k), up: Math.round((d._down ?? 1e6) * k / 14) }))
+    .sort((a, b) => b.down - a.down);
+  return { available: true, hours, days, since: '2026-10-02', ...(mac ? {} : { top_month: top(9000 * ndays / 30), top_today: top(300) }),
+    sites: { allowed: true, on: true, today: sites.slice(0, 3), week: sites } };
 }
 
 function send(res: ServerResponse, status: number, body: unknown, cookie?: string) {
@@ -156,7 +162,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       links: Object.fromEntries(devices.filter((d) => d._link).map((d) => [d.mac, d._link])),
       nodes: [meshNode],
     });
-    case 'history': return send(res, 200, history(url.searchParams.get('mac')));
+    case 'history': return send(res, 200, history(url.searchParams.get('mac'), +(url.searchParams.get('days') ?? 30)));
+    case 'conns': case 'apps': case 'procs': return send(res, ...trafficAction(a, who as any, url.searchParams, devices));
     case 'approve':
     case 'block': {
       if (!post) return send(res, 405, { error: 'use POST' });

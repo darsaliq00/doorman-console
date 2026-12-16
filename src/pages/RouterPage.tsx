@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Power, Lightbulb, ArrowSquareOut, DownloadSimple, UploadSimple, ArrowCircleUp, CalendarBlank, Trash, Plus, WarningCircle } from '@phosphor-icons/react';
+import { Cpu, Power, Lightbulb, ArrowSquareOut, DownloadSimple, UploadSimple, ArrowCircleUp, CalendarBlank, Trash, Plus, WarningCircle } from '@phosphor-icons/react';
 import { get, post, ApiError } from '../api';
 import { Shell } from '../Shell';
 import { useShared, refreshShared } from '../live';
@@ -74,6 +74,7 @@ export function RouterPage() {
             )}
           </section>
 
+          <Programs />
           <Firmware />
           <Schedules />
         </div>
@@ -104,6 +105,42 @@ export function RouterPage() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+type Procs = { cpu: number; cores: number; memory: { total: number; available: number }; processes: { name: string; cpu: number; memory: number; count: number }[] };
+
+// What the router's own programs use, measured by the router over a second.
+function Programs() {
+  const p = useShared<Procs>('procs', () => get<Procs>('procs'), 10000);
+  const [all, setAll] = useState(false);
+  const d = p.data;
+  const list = (d?.processes ?? []).filter((x) => all || x.cpu > 0 || x.memory > 1024 * 1024);
+  return (
+    <section class="panel" aria-labelledby="pr-h">
+      <div class="panel-head">
+        <h2 id="pr-h"><Cpu size={17} class="h-icon" />Programs</h2>
+        {d && <span class="right faint num">CPU {d.cpu}% of {d.cores} cores</span>}
+      </div>
+      {p.error ? <p class="panel-body error-text">{p.error}</p> : !d ? <div class="panel-body"><span class="skel" style={{ width: '100%', height: '120px' }} /></div> : (
+        <>
+          <div class="table-wrap">
+            <table class="table procs">
+              <thead><tr><th>Program</th><th class="r">CPU</th><th class="r">Memory</th></tr></thead>
+              <tbody>
+                {list.slice(0, all ? 25 : 8).map((x) => (
+                  <tr><td class="mono">{x.name}{x.count > 1 ? <span class="faint"> ×{x.count}</span> : null}</td><td class="r num">{x.cpu.toFixed(1)}%</td><td class="r num">{x.memory ? bytes(x.memory) : '–'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div class="panel-foot">
+            <span>CPU is each program’s share of the whole router over one second; 100% is every core busy.</span>
+            <button class="link-btn" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

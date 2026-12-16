@@ -7,6 +7,7 @@ import { refreshShared } from '../live';
 import { rate, ago, dateTime, days, bytes, DAYS } from '../format';
 import { showToast } from '../ui/toast';
 import { UsageChart } from '../ui/UsageChart';
+import type { Apps } from './Traffic';
 
 // One device: what it is, where it's connected, what it's using, and what can
 // be done with it. A panel beside the list on computers, full screen on phones.
@@ -144,6 +145,8 @@ export function DevicePanel({ device: d, link, map, rate: r, onClose }: {
               : <p class="muted">{hist.small ? 'Graphs are off on this router to save memory (small-router mode).' : 'Graphs need nlbwmon on the router. Install it from the Store in the phone app.'}</p>}
           </section>
 
+          <DeviceApps mac={d.mac} />
+
           {hist?.sites.allowed && (
             <section class="drawer-section">
               <h3>Top sites this week</h3>
@@ -209,5 +212,22 @@ function Bedtime({ device: d, busy, onSave, onCancel }: {
         {d.schedule && <button type="button" class="btn danger small push" disabled={busy} onClick={() => onSave(null)}>Remove</button>}
       </div>
     </form>
+  );
+}
+
+// What kinds of traffic this device made since the counters last started.
+function DeviceApps({ mac }: { mac: string }) {
+  const [apps, setApps] = useState<Apps | null>(null);
+  useEffect(() => { setApps(null); get<Apps>('apps', { mac }).then(setApps).catch(() => setApps({ available: false })); }, [mac]);
+  if (apps && (!apps.available || !apps.apps?.length)) return null;
+  return (
+    <section class="drawer-section">
+      <h3>Apps in use</h3>
+      {!apps ? <span class="skel" style={{ width: '100%', height: '80px' }} /> : (
+        <ul class="app-list">
+          {apps.apps!.slice(0, 6).map((a) => <li><span>{a.name}</span><span class="num muted">{bytes(a.down + a.up)}</span></li>)}
+        </ul>
+      )}
+    </section>
   );
 }
